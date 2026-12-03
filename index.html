@@ -724,7 +724,7 @@
   </div>
 </div>
 
-<!-- 수업일지 모달 (출석 기본값: 전체 해제 + ㄱㄴㄷ순 정렬 + 전체선택/해제 버튼) -->
+<!-- 수업일지 모달 (출석 기본값: 전체 해제 + ㄱㄴㄷ 가나다순 완벽 정렬 + 전체선택/해제 버튼) -->
 <div id="journalModal" class="modal-overlay">
   <div class="modal-card">
     <div class="modal-title" id="journalModalTitle">수업일지 작성</div>
@@ -735,7 +735,7 @@
     </div>
     <div class="form-group">
       <label class="form-label">대상 반</label>
-      <select id="modalJournalClass" class="form-control" onchange="renderJournalStudentCheckboxes(null)"></select>
+      <select id="modalJournalClass" class="form-control" onchange="onJournalClassChange()"></select>
     </div>
     <div class="form-group">
       <label class="form-label">과목 구분</label>
@@ -755,7 +755,7 @@
     </div>
     <div class="form-group">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-        <label class="form-label" style="margin-bottom:0;">출석 원생 선택 (가나다순)</label>
+        <label class="form-label" style="margin-bottom:0;">출석 원생 선택 (가나다 ㄱㄴㄷ순)</label>
         <div style="display:flex; gap:4px;">
           <button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px; font-size:11px;" onclick="toggleAllAttendance(true)">전체 선택</button>
           <button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px; font-size:11px;" onclick="toggleAllAttendance(false)">전체 해제</button>
@@ -836,7 +836,11 @@
   function loadLocalDB() {
     try {
       const data = localStorage.getItem(DB_KEY);
-      return data ? JSON.parse(data) : DEFAULT_DB;
+      const parsed = data ? JSON.parse(data) : DEFAULT_DB;
+      if (parsed && parsed.students) {
+        parsed.students.sort((a,b) => (a.name || '').localeCompare(b.name || '', 'ko-KR'));
+      }
+      return parsed;
     } catch(e) {
       return DEFAULT_DB;
     }
@@ -844,6 +848,9 @@
 
   function saveDB(showToastMsg = true) {
     try {
+      if (db && db.students) {
+        db.students.sort((a,b) => (a.name || '').localeCompare(b.name || '', 'ko-KR'));
+      }
       localStorage.setItem(DB_KEY, JSON.stringify(db));
       if (showToastMsg) showToast('저장되었습니다.');
       
@@ -860,7 +867,7 @@
     }
   }
 
-  /* 구글 시트에서 106명 원생 최신 데이터 불러오기 */
+  /* 구글 시트에서 최신 데이터 불러오기 및 가나다(ㄱㄴㄷ)순 강제 정렬 */
   async function syncFromGoogleCloud(isManual = false) {
     if (!GOOGLE_API_URL) return;
     if (isManual) showToast('🔄 구글 시트에서 최신 데이터를 가져오는 중...');
@@ -870,6 +877,8 @@
       if (response.ok) {
         const cloudData = await response.json();
         if (cloudData && cloudData.students && Array.isArray(cloudData.students)) {
+          // 불러오는 즉시 가나다순으로 완벽 정렬
+          cloudData.students.sort((a,b) => (a.name || '').localeCompare(b.name || '', 'ko-KR'));
           db = cloudData;
           localStorage.setItem(DB_KEY, JSON.stringify(db));
           renderAll();
@@ -915,7 +924,7 @@
     renderAdminTab();
   }
 
-  /* 학생 드롭다운 렌더링 (가나다순 정렬) */
+  /* 학생 드롭다운 렌더링 (가나다순) */
   function renderStudentSelects() {
     const chartSelect = document.getElementById('chartStudentSelect');
     const feedbackSelect = document.getElementById('feedbackStudentSelect');
@@ -923,7 +932,6 @@
     const curChartVal = chartSelect.value;
     const curFeedbackVal = feedbackSelect.value;
 
-    // 가나다 한글 자모순 정렬
     const sortedStudents = [...(db.students || [])].sort((a,b) => (a.name || '').localeCompare(b.name || '', 'ko-KR'));
 
     let html = '';
@@ -954,7 +962,7 @@
     sortedStudents.forEach(s => {
       const cls = (db.classes || []).find(c => c.id === s.classId);
       const clsName = cls ? cls.name : '';
-      if (s.name.toLowerCase().includes(q) || clsName.toLowerCase().includes(q)) {
+      if ((s.name || '').toLowerCase().includes(q) || clsName.toLowerCase().includes(q)) {
         html += `<option value="${s.id}">[${clsName}] ${s.name} (${s.age || ''})</option>`;
       }
     });
@@ -1012,7 +1020,7 @@
     `;
 
     // 성장 관찰 메모 렌더링
-    const growths = (db.growths || []).filter(g => g.studentId === student.id).sort((a,b) => b.date.localeCompare(a.date));
+    const growths = (db.growths || []).filter(g => g.studentId === student.id).sort((a,b) => (b.date || '').localeCompare(a.date || ''));
     const growthList = document.getElementById('growthList');
     const btnGrowthMore = document.getElementById('btnGrowthMore');
 
@@ -1045,7 +1053,7 @@
     }
 
     // 수업 참여 이력
-    const journals = (db.journals || []).filter(j => j.studentNames && j.studentNames.includes(student.name)).sort((a,b) => b.date.localeCompare(a.date));
+    const journals = (db.journals || []).filter(j => j.studentNames && j.studentNames.includes(student.name)).sort((a,b) => (b.date || '').localeCompare(a.date || ''));
     const attList = document.getElementById('attendanceList');
     const attBadge = document.getElementById('attCountBadge');
     const btnAttMore = document.getElementById('btnAttendanceMore');
@@ -1058,7 +1066,7 @@
       btnAttMore.style.display = 'none';
     } else {
       attList.innerHTML = visibleJournals.map(j => {
-        const isArt = j.subject.includes('미술');
+        const isArt = (j.subject || '').includes('미술');
         return `
           <div class="record-card">
             <div class="record-header">
@@ -1080,7 +1088,7 @@
     }
 
     // 상담 기록
-    const counsels = (db.counsels || []).filter(c => c.studentId === student.id).sort((a,b) => b.date.localeCompare(a.date));
+    const counsels = (db.counsels || []).filter(c => c.studentId === student.id).sort((a,b) => (b.date || '').localeCompare(a.date || ''));
     const counselList = document.getElementById('counselList');
     const btnCounselMore = document.getElementById('btnCounselMore');
 
@@ -1123,7 +1131,7 @@
   function renderJournalTab() {
     const list = document.getElementById('journalMasterList');
     const btnMore = document.getElementById('btnJournalMore');
-    const sorted = [...(db.journals || [])].sort((a,b) => b.date.localeCompare(a.date));
+    const sorted = [...(db.journals || [])].sort((a,b) => (b.date || '').localeCompare(a.date || ''));
 
     const visible = expJournal ? sorted : sorted.slice(0, 5);
 
@@ -1195,8 +1203,8 @@
     const clsName = cls ? cls.name : '그림나무창의미술';
     const teacherName = cls ? cls.mainTeacher : '담당 교사';
 
-    const monthJournals = (db.journals || []).filter(j => j.date.startsWith(month) && j.studentNames && j.studentNames.includes(student.name));
-    const monthGrowths = (db.growths || []).filter(g => g.studentId === student.id && g.date.startsWith(month));
+    const monthJournals = (db.journals || []).filter(j => (j.date || '').startsWith(month) && j.studentNames && j.studentNames.includes(student.name));
+    const monthGrowths = (db.growths || []).filter(g => g.studentId === student.id && (g.date || '').startsWith(month));
 
     if (monthGrowths.length === 0 && monthJournals.length === 0) {
       document.getElementById('feedbackText').value = `[⚠️ ${monthNum}월 관찰 및 수업 기록 부족 안내]
@@ -1208,7 +1216,7 @@ ${student.name} 어린이의 ${monthNum}월 등록된 성장 관찰 메모와 �
       return;
     }
 
-    const allNotesContent = monthGrowths.map(g => g.content.trim()).filter(Boolean);
+    const allNotesContent = monthGrowths.map(g => (g.content || '').trim()).filter(Boolean);
     const allGuidance = monthGrowths.map(g => g.guidance ? g.guidance.trim() : '').filter(Boolean);
 
     let strengthsText = allNotesContent.length > 0 ? allNotesContent[0] : (student.notes ? `${student.name}이는 평소 ${student.notes}` : `${student.name}이는 매 수업 높은 집중력과 자신만의 흥미를 가지고 성실하게 참여하고 있습니다.`);
@@ -1320,7 +1328,7 @@ ${reportBody}
     }).join('');
   }
 
-  /* 원생 명부 렌더링 (가나다순 정렬) */
+  /* 원생 명부 (가나다순) */
   function renderAdminStudents() {
     const q = (document.getElementById('searchAdminStudent')?.value || '').toLowerCase();
     const list = document.getElementById('adminStudentList');
@@ -1328,7 +1336,7 @@ ${reportBody}
     const filtered = (db.students || []).filter(s => {
       const cls = (db.classes || []).find(c => c.id === s.classId);
       const clsName = cls ? cls.name : '';
-      return (s.name || '').toLowerCase().includes(q) || clsName.toLowerCase().includes(q) || (s.age && s.age.toLowerCase().includes(q));
+      return (s.name || '').toLowerCase().includes(q) || clsName.toLowerCase().includes(q) || (s.age && String(s.age).toLowerCase().includes(q));
     }).sort((a,b) => (a.name || '').localeCompare(b.name || '', 'ko-KR'));
 
     if (filtered.length === 0) {
@@ -1560,11 +1568,15 @@ ${reportBody}
     openModal('journalModal');
   }
 
-  /* 출석 체크박스 렌더링 (가나다 ㄱㄴㄷ순 자동 정렬 적용) */
+  function onJournalClassChange() {
+    renderJournalStudentCheckboxes([]);
+  }
+
+  /* 출석 체크박스 렌더링 (가나다 ㄱㄴㄷ순으로 확실하게 정렬) */
   function renderJournalStudentCheckboxes(checkedNames = []) {
     const classId = document.getElementById('modalJournalClass').value;
     
-    // 대상 반 원생들을 가나다(ㄱㄴㄷ)순으로 정렬
+    // 대상 반에 속한 원생들을 가나다(ㄱㄴㄷ)순으로 정렬
     const classStudents = (db.students || [])
       .filter(s => s.classId === classId)
       .sort((a,b) => (a.name || '').localeCompare(b.name || '', 'ko-KR'));
