@@ -402,7 +402,7 @@
       display: grid;
       grid-template-columns: repeat(2, 1fr);
       gap: 6px;
-      max-height: 140px;
+      max-height: 150px;
       overflow-y: auto;
       background: #F8F9FA;
       padding: 10px;
@@ -724,7 +724,7 @@
   </div>
 </div>
 
-<!-- 수업일지 모달 (출석 기본값: 전체 해제 + 전체선택/해제 버튼) -->
+<!-- 수업일지 모달 (출석 기본값: 전체 해제 + ㄱㄴㄷ순 정렬 + 전체선택/해제 버튼) -->
 <div id="journalModal" class="modal-overlay">
   <div class="modal-card">
     <div class="modal-title" id="journalModalTitle">수업일지 작성</div>
@@ -755,7 +755,7 @@
     </div>
     <div class="form-group">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-        <label class="form-label" style="margin-bottom:0;">출석 원생 선택 (체크 시 성장차트 자동 연동)</label>
+        <label class="form-label" style="margin-bottom:0;">출석 원생 선택 (가나다순)</label>
         <div style="display:flex; gap:4px;">
           <button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px; font-size:11px;" onclick="toggleAllAttendance(true)">전체 선택</button>
           <button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px; font-size:11px;" onclick="toggleAllAttendance(false)">전체 해제</button>
@@ -823,7 +823,6 @@
   let expCounsel = false;
   let expJournal = false;
 
-  // 빈 기본 구조 (구글 시트에서 106명 데이터를 즉시 동기화)
   const DEFAULT_DB = {
     classes: [],
     students: [],
@@ -916,6 +915,7 @@
     renderAdminTab();
   }
 
+  /* 학생 드롭다운 렌더링 (가나다순 정렬) */
   function renderStudentSelects() {
     const chartSelect = document.getElementById('chartStudentSelect');
     const feedbackSelect = document.getElementById('feedbackStudentSelect');
@@ -923,9 +923,12 @@
     const curChartVal = chartSelect.value;
     const curFeedbackVal = feedbackSelect.value;
 
+    // 가나다 한글 자모순 정렬
+    const sortedStudents = [...(db.students || [])].sort((a,b) => (a.name || '').localeCompare(b.name || '', 'ko-KR'));
+
     let html = '';
-    db.students.forEach(s => {
-      const cls = db.classes.find(c => c.id === s.classId);
+    sortedStudents.forEach(s => {
+      const cls = (db.classes || []).find(c => c.id === s.classId);
       const clsName = cls ? cls.name : '미배정';
       html += `<option value="${s.id}">[${clsName}] ${s.name} (${s.age || ''})</option>`;
     });
@@ -933,10 +936,10 @@
     chartSelect.innerHTML = html;
     feedbackSelect.innerHTML = html;
 
-    if (curChartVal && db.students.some(s => s.id === curChartVal)) {
+    if (curChartVal && sortedStudents.some(s => s.id === curChartVal)) {
       chartSelect.value = curChartVal;
     }
-    if (curFeedbackVal && db.students.some(s => s.id === curFeedbackVal)) {
+    if (curFeedbackVal && sortedStudents.some(s => s.id === curFeedbackVal)) {
       feedbackSelect.value = curFeedbackVal;
     }
   }
@@ -945,9 +948,11 @@
     const q = document.getElementById(inputId).value.toLowerCase();
     const select = document.getElementById(selectId);
     
+    const sortedStudents = [...(db.students || [])].sort((a,b) => (a.name || '').localeCompare(b.name || '', 'ko-KR'));
+
     let html = '';
-    db.students.forEach(s => {
-      const cls = db.classes.find(c => c.id === s.classId);
+    sortedStudents.forEach(s => {
+      const cls = (db.classes || []).find(c => c.id === s.classId);
       const clsName = cls ? cls.name : '';
       if (s.name.toLowerCase().includes(q) || clsName.toLowerCase().includes(q)) {
         html += `<option value="${s.id}">[${clsName}] ${s.name} (${s.age || ''})</option>`;
@@ -969,7 +974,7 @@
      ========================================================================== */
   function renderChartTab() {
     const studentId = document.getElementById('chartStudentSelect').value;
-    const student = db.students.find(s => s.id === studentId);
+    const student = (db.students || []).find(s => s.id === studentId);
     const profileCard = document.getElementById('studentProfileCard');
 
     if (!student) {
@@ -980,7 +985,7 @@
       return;
     }
 
-    const cls = db.classes.find(c => c.id === student.classId);
+    const cls = (db.classes || []).find(c => c.id === student.classId);
     const clsName = cls ? cls.name : '미배정';
     const mainT = cls ? cls.mainTeacher : '-';
     const subT = cls ? cls.subTeacher : '-';
@@ -1129,7 +1134,7 @@
     }
 
     list.innerHTML = visible.map(j => {
-      const cls = db.classes.find(c => c.id === j.classId);
+      const cls = (db.classes || []).find(c => c.id === j.classId);
       const clsName = cls ? cls.name : '전체';
       const attNames = (j.studentNames || []).join(', ') || '출석 원생 없음';
 
@@ -1177,7 +1182,7 @@
   function generateAutoFeedback() {
     const studentId = document.getElementById('feedbackStudentSelect').value;
     const month = document.getElementById('feedbackMonthSelect').value;
-    const student = db.students.find(s => s.id === studentId);
+    const student = (db.students || []).find(s => s.id === studentId);
 
     if (!student) {
       document.getElementById('feedbackText').value = '원생을 선택해주세요.';
@@ -1186,7 +1191,7 @@
     }
 
     const monthNum = parseInt(month.split('-')[1], 10);
-    const cls = db.classes.find(c => c.id === student.classId);
+    const cls = (db.classes || []).find(c => c.id === student.classId);
     const clsName = cls ? cls.name : '그림나무창의미술';
     const teacherName = cls ? cls.mainTeacher : '담당 교사';
 
@@ -1249,7 +1254,7 @@ ${reportBody}
 
   function downloadParentCard() {
     const studentId = document.getElementById('feedbackStudentSelect').value;
-    const student = db.students.find(s => s.id === studentId);
+    const student = (db.students || []).find(s => s.id === studentId);
     const studentName = student ? student.name : '원생';
     const month = document.getElementById('feedbackMonthSelect').value;
     const imgSrc = document.getElementById('feedbackArtworkImg').src;
@@ -1315,15 +1320,16 @@ ${reportBody}
     }).join('');
   }
 
+  /* 원생 명부 렌더링 (가나다순 정렬) */
   function renderAdminStudents() {
     const q = (document.getElementById('searchAdminStudent')?.value || '').toLowerCase();
     const list = document.getElementById('adminStudentList');
 
     const filtered = (db.students || []).filter(s => {
-      const cls = db.classes.find(c => c.id === s.classId);
+      const cls = (db.classes || []).find(c => c.id === s.classId);
       const clsName = cls ? cls.name : '';
-      return s.name.toLowerCase().includes(q) || clsName.toLowerCase().includes(q) || (s.age && s.age.toLowerCase().includes(q));
-    });
+      return (s.name || '').toLowerCase().includes(q) || clsName.toLowerCase().includes(q) || (s.age && s.age.toLowerCase().includes(q));
+    }).sort((a,b) => (a.name || '').localeCompare(b.name || '', 'ko-KR'));
 
     if (filtered.length === 0) {
       list.innerHTML = '<div style="color:var(--muted); text-align:center; padding:16px;">일치하는 원생이 없습니다.</div>';
@@ -1331,7 +1337,7 @@ ${reportBody}
     }
 
     list.innerHTML = filtered.map(s => {
-      const cls = db.classes.find(c => c.id === s.classId);
+      const cls = (db.classes || []).find(c => c.id === s.classId);
       const clsName = cls ? cls.name : '미배정';
       return `
         <div class="record-card" style="display:flex; justify-content:space-between; align-items:center;">
@@ -1357,10 +1363,10 @@ ${reportBody}
   // 원생 등록/수정
   function openStudentModal(id = null) {
     const clsSelect = document.getElementById('modalStudentClass');
-    clsSelect.innerHTML = db.classes.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+    clsSelect.innerHTML = (db.classes || []).map(c => `<option value="${c.id}">${c.name}</option>`).join('');
 
     if (id) {
-      const s = db.students.find(item => item.id === id);
+      const s = (db.students || []).find(item => item.id === id);
       document.getElementById('modalStudentId').value = s.id;
       document.getElementById('modalStudentName').value = s.name;
       document.getElementById('modalStudentClass').value = s.classId;
@@ -1389,6 +1395,8 @@ ${reportBody}
 
     if (!name) return alert('원생 이름을 입력해주세요.');
 
+    if (!db.students) db.students = [];
+
     if (id) {
       const idx = db.students.findIndex(s => s.id === id);
       if (idx !== -1) {
@@ -1396,7 +1404,7 @@ ${reportBody}
         db.students[idx] = { id, name, classId, age, contact, notes };
         
         if (oldName !== name) {
-          db.journals.forEach(j => {
+          (db.journals || []).forEach(j => {
             if (j.studentNames) {
               j.studentNames = j.studentNames.map(n => n === oldName ? name : n);
             }
@@ -1415,7 +1423,7 @@ ${reportBody}
 
   function deleteStudent(id) {
     if (!confirm('정말 이 원생을 삭제하시겠습니까? 관련된 성장 메모도 함께 정리됩니다.')) return;
-    db.students = db.students.filter(s => s.id !== id);
+    db.students = (db.students || []).filter(s => s.id !== id);
     db.growths = (db.growths || []).filter(g => g.studentId !== id);
     db.counsels = (db.counsels || []).filter(c => c.studentId !== id);
     saveDB();
@@ -1425,7 +1433,7 @@ ${reportBody}
   // 반 등록/수정
   function openClassModal(id = null) {
     if (id) {
-      const c = db.classes.find(item => item.id === id);
+      const c = (db.classes || []).find(item => item.id === id);
       document.getElementById('modalClassId').value = c.id;
       document.getElementById('modalClassName').value = c.name;
       document.getElementById('modalClassMainTeacher').value = c.mainTeacher || '';
@@ -1449,6 +1457,8 @@ ${reportBody}
 
     if (!name) return alert('반 명칭을 입력해주세요.');
 
+    if (!db.classes) db.classes = [];
+
     if (id) {
       const idx = db.classes.findIndex(c => c.id === id);
       if (idx !== -1) db.classes[idx] = { id, name, mainTeacher, subTeacher };
@@ -1464,8 +1474,8 @@ ${reportBody}
 
   function deleteClass(id) {
     if (!confirm('정말 이 반을 삭제하시겠습니까? 소속 원생들은 미배정 상태가 됩니다.')) return;
-    db.classes = db.classes.filter(c => c.id !== id);
-    db.students.forEach(s => { if (s.classId === id) s.classId = ''; });
+    db.classes = (db.classes || []).filter(c => c.id !== id);
+    (db.students || []).forEach(s => { if (s.classId === id) s.classId = ''; });
     saveDB();
     renderAll();
   }
@@ -1527,7 +1537,7 @@ ${reportBody}
   // 수업일지 등록/수정
   function openJournalModal(id = null) {
     const clsSelect = document.getElementById('modalJournalClass');
-    clsSelect.innerHTML = db.classes.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+    clsSelect.innerHTML = (db.classes || []).map(c => `<option value="${c.id}">${c.name}</option>`).join('');
 
     if (id) {
       const j = (db.journals || []).find(item => item.id === id);
@@ -1545,15 +1555,20 @@ ${reportBody}
       document.getElementById('modalJournalTheme').value = '';
       document.getElementById('modalJournalContent').value = '';
       document.getElementById('journalModalTitle').textContent = '새 수업일지 작성';
-      // 신규 작성 시: 빈 체크박스로 렌더링
       renderJournalStudentCheckboxes([]);
     }
     openModal('journalModal');
   }
 
+  /* 출석 체크박스 렌더링 (가나다 ㄱㄴㄷ순 자동 정렬 적용) */
   function renderJournalStudentCheckboxes(checkedNames = []) {
     const classId = document.getElementById('modalJournalClass').value;
-    const classStudents = (db.students || []).filter(s => s.classId === classId);
+    
+    // 대상 반 원생들을 가나다(ㄱㄴㄷ)순으로 정렬
+    const classStudents = (db.students || [])
+      .filter(s => s.classId === classId)
+      .sort((a,b) => (a.name || '').localeCompare(b.name || '', 'ko-KR'));
+
     const box = document.getElementById('modalJournalStudentCheckboxes');
 
     if (classStudents.length === 0) {
@@ -1568,7 +1583,7 @@ ${reportBody}
       return `
         <label class="checkbox-item">
           <input type="checkbox" value="${s.name}" ${isChecked ? 'checked' : ''}>
-          <span>${s.name}</span>
+          <span>${s.name} (${s.age || ''})</span>
         </label>
       `;
     }).join('');
